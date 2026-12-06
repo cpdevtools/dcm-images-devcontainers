@@ -14,6 +14,9 @@
 
 if [ -S /mnt/wslg/PulseServer ]; then
     export PULSE_SERVER=unix:/mnt/wslg/PulseServer
+    # WSLg's audio link crackles on the ~50 ms buffer OpenAL asks for; 100 ms
+    # is clean and not noticeable in game.
+    export PULSE_LATENCY_MSEC="${PULSE_LATENCY_MSEC:-100}"
 fi
 
 # Mesa's d3d12 driver talks to the host through /dev/dxg and the libraries WSL
