@@ -27,23 +27,55 @@ RUN cd /usr/local/sdkman/candidates/java \
     && sudo ln -sfn "$(ls -d 25.* | sort -V | tail -n 1)" current
 
 # What the LWJGL client needs to open a window and play sound: Mesa (software
-# GL, plus the d3d12 driver WSLg uses for the GPU), GLFW's X11 dependencies,
+# GL, plus the d3d12 driver WSL uses for the GPU), GLFW's X11 dependencies,
 # and PulseAudio/ALSA client libraries. The game itself is never baked in --
 # the mod loader's Gradle plugin downloads it into GRADLE_USER_HOME.
+# fluxbox + xterm + fonts make the browser desktop usable.
 RUN sudo apt-get update && sudo apt-get install -y --no-install-recommends \
     libgl1 libgl1-mesa-dri libglx-mesa0 libegl1 mesa-utils \
     libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 libxcursor1 libxinerama1 libxxf86vm1 \
     libpulse0 libasound2t64 libasound2-plugins pulseaudio-utils \
+    fluxbox xterm x11-utils x11-xserver-utils fonts-dejavu-core \
     && sudo rm -rf /var/lib/apt/lists/*
+
+# The desktop the game window lives on: KasmVNC, an X server streamed to a
+# browser tab. Chosen over noVNC because its "game mode" uses the browser's
+# pointer lock -- without that the camera stops turning when the pointer
+# reaches the edge of the window, which no in-container X client can fix.
+ARG KASMVNC_VERSION=1.5.2
+ARG KASMVNC_SHA256_AMD64=6ed957163275088a5ce52b525f82f145014e3289699d576ce26745a4249407f8
+ARG KASMVNC_SHA256_ARM64=904615b506c517242f3da3ff2eacd349013fc8cdb2dc205e5e4dad4ec6f62fa9
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in amd64) sha="$KASMVNC_SHA256_AMD64" ;; arm64) sha="$KASMVNC_SHA256_ARM64" ;; *) echo "no KasmVNC build for $arch" >&2; exit 1 ;; esac \
+    && curl -fsSL -o /tmp/kasmvnc.deb "https://github.com/kasmtech/KasmVNC/releases/download/v${KASMVNC_VERSION}/kasmvncserver_debian_trixie_${KASMVNC_VERSION}_${arch}.deb" \
+    && echo "$sha  /tmp/kasmvnc.deb" | sha256sum -c - \
+    && sudo apt-get update && sudo apt-get install -y --no-install-recommends /tmp/kasmvnc.deb \
+    && sudo rm -rf /tmp/kasmvnc.deb /var/lib/apt/lists/*
+
+# KasmVNC's web client only treats "en" and "en-US" as English; any other
+# English locale (en-CA, en-GB, ...) falls through to the browser's next
+# language. Make every en-* English. The pattern is from minified code, so
+# fail the build if a new version no longer contains it.
+RUN <<'EOF'
+set -e
+cd /usr/share/kasmvnc/www/assets
+file="$(grep -lE '[a-z]\[0\]==="en"&&\([a-z]\[1\]===void 0\|\|[a-z]\[1\]==="us"\)' *.js || true)"
+[ -n "$file" ] || { echo "KasmVNC language check not found; update or drop this patch" >&2; exit 1; }
+sudo sed -i -E 's/([a-z])\[0\]==="en"&&\([a-z]\[1\]===void 0\|\|[a-z]\[1\]==="us"\)/\1[0]==="en"/' $file
+grep -qE '[a-z]\[0\]==="en"\)return' $file
+EOF
+
+COPY dc-desktop /usr/local/bin/dc-desktop
+RUN sudo chmod +x /usr/local/bin/dc-desktop
 
 # ALSA clients go to PulseAudio, so both of OpenAL's backends reach the host.
 COPY asound.conf /etc/asound.conf
 
-# Preloaded by dc-display-env.sh when the window goes to WSLg; see the source.
+# Preloaded by dc-display-env.sh only in the opt-in WSLg window mode; see the source.
 COPY --from=wslg-cursor-shim /libwslg-cursor-shim.so /usr/local/lib/libwslg-cursor-shim.so
 
-# Display/audio selection, sourced by every shell flavour so terminals, tasks
-# and VS Code's environment probe (and with it the Java debugger) all agree.
+# Display/audio/GPU selection, sourced by every shell flavour so terminals,
+# tasks and VS Code's environment probe (and with it the Java debugger) agree.
 COPY dc-display-env.sh /usr/local/share/dc-display-env.sh
 RUN echo '. /usr/local/share/dc-display-env.sh' | sudo tee /etc/profile.d/dc-display-env.sh >/dev/null \
     && echo '. /usr/local/share/dc-display-env.sh' | sudo tee -a /etc/bash.bashrc /etc/zsh/zshenv >/dev/null

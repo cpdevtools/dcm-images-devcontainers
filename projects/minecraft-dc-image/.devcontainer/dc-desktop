@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# The browser desktop: a KasmVNC X server on :1 plus a window manager, served
+# on port 6080. `dc-desktop start` is idempotent and runs from the image's
+# postStartCommand; `dc-desktop restart` / `stop` / `status` are for hand use.
+#
+# Settings (environment, e.g. the instance's containerEnv):
+#   DC_DESKTOP_SIZE       initial size, the browser resizes it     (1920x1080)
+#   DC_DESKTOP_PORT       web port                                 (6080)
+#   DC_DESKTOP_INTERFACE  listen address                           (127.0.0.1)
+#   DC_DESKTOP_GAME_MODE  1 = pointer lock + relative mouse on click (1)
+#
+# There is no password: the server listens on the container's loopback only,
+# which VS Code port forwarding reaches and nothing else does. Publishing the
+# port from docker needs DC_DESKTOP_INTERFACE=0.0.0.0 -- only do that bound to
+# the host's own loopback (ports: "127.0.0.1:6080:6080").
+set -u
+
+DISPLAY_NUM=1
+LOG=/tmp/dc-desktop.log
+SOCKET=/tmp/.X11-unix/X$DISPLAY_NUM
+
+running() { pgrep -x Xkasmvnc >/dev/null 2>&1; }
+
+stop() {
+    pkill -x fluxbox 2>/dev/null
+    pkill -x Xkasmvnc 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do running || break; sleep 0.3; done
+}
+
+start() {
+    running && return 0
+
+    mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix 2>/dev/null
+    rm -f "$SOCKET" "/tmp/.X$DISPLAY_NUM-lock"
+
+    # setsid + nohup: this is started from a lifecycle hook whose shell exits.
+    # Stream settings favour quality over bandwidth -- the browser is on the
+    # same machine. MaxVideoResolution keeps "video mode" from downscaling a
+    # large desktop to 1080p and back, which shimmers.
+    setsid nohup Xkasmvnc ":$DISPLAY_NUM" \
+        -geometry "${DC_DESKTOP_SIZE:-1920x1080}" -depth 24 \
+        -websocketPort "${DC_DESKTOP_PORT:-6080}" -interface "${DC_DESKTOP_INTERFACE:-127.0.0.1}" \
+        -httpd /usr/share/kasmvnc/www -sslOnly 0 \
+        -SecurityTypes None -DisableBasicAuth 1 -AlwaysShared \
+        -ForceGameMode "${DC_DESKTOP_GAME_MODE:-1}" \
+        -FrameRate 60 -MaxVideoResolution 5120x2880 -DynamicQualityMin 8 -DynamicQualityMax 9 \
+        >"$LOG" 2>&1 </dev/null &
+
+    for _ in $(seq 1 50); do [ -S "$SOCKET" ] && break; sleep 0.1; done
+    if ! [ -S "$SOCKET" ]; then
+        echo "dc-desktop: X server did not start, see $LOG" >&2
+        return 1
+    fi
+
+    DISPLAY=":$DISPLAY_NUM" setsid nohup fluxbox >>"$LOG" 2>&1 </dev/null &
+}
+
+case "${1:-start}" in
+    start) start ;;
+    stop) stop ;;
+    restart) stop; start ;;
+    status) if running; then echo "running on :$DISPLAY_NUM, port ${DC_DESKTOP_PORT:-6080}"; else echo "stopped"; exit 1; fi ;;
+    *) echo "usage: dc-desktop [start|stop|restart|status]" >&2; exit 2 ;;
+esac

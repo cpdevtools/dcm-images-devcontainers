@@ -9,10 +9,11 @@
       "VERSION": "${localEnv:PROJECT_VERSION:latest}"
     }
   },
+  "postStartCommand": "dc-desktop start",
   "forwardPorts": [6080, 25565],
   "portsAttributes": {
     "6080": {
-      "label": "Desktop (noVNC)",
+      "label": "Desktop (KasmVNC)",
       "onAutoForward": "silent"
     },
     "25565": {
@@ -20,11 +21,7 @@
       "onAutoForward": "silent"
     }
   },
-  "features": {
-    "ghcr.io/devcontainers/features/desktop-lite:1": {
-      "password": "noPassword"
-    }
-  },
+  "features": {},
   "customizations": {
     "vscode": {
       "settings": {
