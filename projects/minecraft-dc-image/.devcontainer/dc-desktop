@@ -21,7 +21,30 @@ SOCKET=/tmp/.X11-unix/X$DISPLAY_NUM
 
 running() { pgrep -x Xkasmvnc >/dev/null 2>&1; }
 
+# KasmVNC resizes the X screen to fit the browser page but leaves its RandR
+# output on the old mode. Anything that asks for "the monitor size" -- a game
+# going fullscreen -- then gets the stale one: the picture is cut off and mouse
+# positions are scaled wrong. Keep the output on the screen's size.
+sync_monitor() {
+    export DISPLAY=":$DISPLAY_NUM"
+    while [ -S "$SOCKET" ]; do
+        info="$(xrandr --current 2>/dev/null)" || break
+        screen="$(printf '%s\n' "$info" | sed -n 's/^Screen 0:.*current \([0-9]*\) x \([0-9]*\),.*/\1x\2/p')"
+        outputs="$(printf '%s\n' "$info" | grep -c ' connected')"
+        output="$(printf '%s\n' "$info" | sed -n 's/^\([^ ]*\) connected.*/\1/p' | head -n 1)"
+        mode="$(printf '%s\n' "$info" | sed -n 's/^[^ ]* connected \(primary \)\{0,1\}\([0-9]*x[0-9]*\)+.*/\2/p' | head -n 1)"
+        # One output only: with several (multi-monitor clients) each is a
+        # deliberate part of the screen, not a stale copy of it.
+        if [ "$outputs" = 1 ] && [ -n "$screen" ] && [ "$mode" != "$screen" ]; then
+            echo "dc-desktop: monitor $output is $mode, screen is $screen; resyncing"
+            xrandr --output "$output" --auto >/dev/null 2>&1
+        fi
+        sleep 1
+    done
+}
+
 stop() {
+    pkill -f 'dc-desktop sync-monitor' 2>/dev/null
     pkill -x fluxbox 2>/dev/null
     pkill -x Xkasmvnc 2>/dev/null
     for _ in 1 2 3 4 5 6 7 8 9 10; do running || break; sleep 0.3; done
@@ -53,12 +76,14 @@ start() {
     fi
 
     DISPLAY=":$DISPLAY_NUM" setsid nohup fluxbox >>"$LOG" 2>&1 </dev/null &
+    setsid nohup "$0" sync-monitor >>"$LOG" 2>&1 </dev/null &
 }
 
 case "${1:-start}" in
     start) start ;;
     stop) stop ;;
     restart) stop; start ;;
+    sync-monitor) sync_monitor ;;
     status) if running; then echo "running on :$DISPLAY_NUM, port ${DC_DESKTOP_PORT:-6080}"; else echo "stopped"; exit 1; fi ;;
     *) echo "usage: dc-desktop [start|stop|restart|status]" >&2; exit 2 ;;
 esac
