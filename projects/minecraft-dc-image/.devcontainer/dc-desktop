@@ -9,6 +9,9 @@
 #   DC_DESKTOP_INTERFACE  listen address                           (127.0.0.1)
 #   DC_DESKTOP_GAME_MODE  1 = pointer lock + relative mouse on click (1)
 #
+# `dc-desktop release-keys` lets go of keys the X server still thinks are held:
+# Alt-Tab out of the browser sends Alt down but never Alt up.
+#
 # There is no password: the server listens on the container's loopback only,
 # which VS Code port forwarding reaches and nothing else does. Publishing the
 # port from docker needs DC_DESKTOP_INTERFACE=0.0.0.0 -- only do that bound to
@@ -43,6 +46,26 @@ sync_monitor() {
     done
 }
 
+# Sends a release for every key the X server reports as down (XTest).
+release_keys() {
+    DISPLAY=":$DISPLAY_NUM" python3 -I - <<'PY'
+import ctypes, os
+x = ctypes.CDLL("libX11.so.6"); t = ctypes.CDLL("libXtst.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+d = x.XOpenDisplay(os.environ["DISPLAY"].encode())
+if not d:
+    raise SystemExit("dc-desktop: cannot open display " + os.environ["DISPLAY"])
+d = ctypes.c_void_p(d)
+keys = (ctypes.c_char * 32)()
+x.XQueryKeymap(d, keys)
+held = [k for k in range(8, 256) if keys[k // 8][0] >> (k % 8) & 1]
+for k in held:
+    t.XTestFakeKeyEvent(d, k, 0, 0)
+x.XFlush(d)
+print(f"dc-desktop: released {len(held)} key(s)")
+PY
+}
+
 stop() {
     pkill -f 'dc-desktop sync-monitor' 2>/dev/null
     pkill -x fluxbox 2>/dev/null
@@ -75,6 +98,10 @@ start() {
         return 1
     fi
 
+    # The browser has already applied the host's pointer acceleration; X adding
+    # its own on top makes fast moves overshoot.
+    DISPLAY=":$DISPLAY_NUM" xset m 1/1 0 >>"$LOG" 2>&1 || true
+
     DISPLAY=":$DISPLAY_NUM" setsid nohup fluxbox >>"$LOG" 2>&1 </dev/null &
     setsid nohup "$0" sync-monitor >>"$LOG" 2>&1 </dev/null &
 }
@@ -84,6 +111,7 @@ case "${1:-start}" in
     stop) stop ;;
     restart) stop; start ;;
     sync-monitor) sync_monitor ;;
+    release-keys) release_keys ;;
     status) if running; then echo "running on :$DISPLAY_NUM, port ${DC_DESKTOP_PORT:-6080}"; else echo "stopped"; exit 1; fi ;;
-    *) echo "usage: dc-desktop [start|stop|restart|status]" >&2; exit 2 ;;
+    *) echo "usage: dc-desktop [start|stop|restart|status|release-keys]" >&2; exit 2 ;;
 esac

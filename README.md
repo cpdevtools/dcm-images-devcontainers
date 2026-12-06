@@ -55,6 +55,8 @@ camera turns freely. `Esc` releases it.
   reaches. `DC_DESKTOP_INTERFACE=0.0.0.0` is needed to publish the port from docker instead — bind
   it to the host's loopback (`"127.0.0.1:6080:6080"`).
 - `DC_DESKTOP_SIZE`, `DC_DESKTOP_PORT` and `DC_DESKTOP_GAME_MODE` are described in `dc-desktop`.
+- Keys acting stuck after Alt-Tab (the browser never passes on Alt's release): `dc-desktop
+  release-keys`.
 
 ### Sound and GPU (WSL2)
 
