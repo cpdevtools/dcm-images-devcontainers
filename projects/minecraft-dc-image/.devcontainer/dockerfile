@@ -1,5 +1,13 @@
 ARG VERSION=latest
 
+# Throwaway stage: compiles the WSLg cursor shim against the same libc and X
+# headers the final image runs with, without leaving the -dev packages in it.
+FROM java-dc-image:latest AS wslg-cursor-shim
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libx11-dev libxcursor-dev
+COPY wslg-cursor-shim.c /src/
+RUN gcc -shared -fPIC -O2 -Wall -Werror -o /libwslg-cursor-shim.so /src/wslg-cursor-shim.c -ldl
+
 # Local tag produced by the parent project's build in the same run. git-flow
 # builds workspace dependencies first, so every image in a release is layered
 # on that release's own parent, not whatever `latest` is on the registry.
@@ -30,6 +38,9 @@ RUN sudo apt-get update && sudo apt-get install -y --no-install-recommends \
 
 # ALSA clients go to PulseAudio, so both of OpenAL's backends reach the host.
 COPY asound.conf /etc/asound.conf
+
+# Preloaded by dc-display-env.sh when the window goes to WSLg; see the source.
+COPY --from=wslg-cursor-shim /libwslg-cursor-shim.so /usr/local/lib/libwslg-cursor-shim.so
 
 # Display/audio selection, sourced by every shell flavour so terminals, tasks
 # and VS Code's environment probe (and with it the Java debugger) all agree.

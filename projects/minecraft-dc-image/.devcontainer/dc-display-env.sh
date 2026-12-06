@@ -17,6 +17,16 @@ if [ "${DC_DISPLAY:-auto}" != "vnc" ] && [ -S /mnt/wslg/.X11-unix/X0 ]; then
     fi
     if [ -e /tmp/.X11-unix/X10 ]; then
         export DISPLAY=:10
+
+        # WSLg keeps drawing the Windows arrow over a game that hides its
+        # cursor; the shim makes the hidden cursor one it does forward.
+        # DC_WSLG_CURSOR_SHIM=0 turns it off.
+        if [ "${DC_WSLG_CURSOR_SHIM:-1}" != "0" ] && [ -f /usr/local/lib/libwslg-cursor-shim.so ]; then
+            case " ${LD_PRELOAD:-} " in
+                *" /usr/local/lib/libwslg-cursor-shim.so "*) ;;
+                *) export LD_PRELOAD="/usr/local/lib/libwslg-cursor-shim.so${LD_PRELOAD:+ $LD_PRELOAD}" ;;
+            esac
+        fi
     fi
 
     if [ -S /mnt/wslg/PulseServer ]; then

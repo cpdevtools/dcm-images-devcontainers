@@ -66,6 +66,14 @@ services:
 and the GPU library path itself; `DC_DISPLAY=vnc` forces the noVNC desktop back on. Reload the VS
 Code window after changing either, so the debugger picks the new environment up.
 
+WSLg notes:
+
+- With more than one GPU, `MESA_D3D12_DEFAULT_ADAPTER_NAME=<part of the adapter name>` in the
+  instance's environment picks which one renders; the default is whichever Windows lists first.
+- WSLg keeps drawing the Windows arrow over a game that hides its cursor. The image preloads a
+  small shim (`wslg-cursor-shim.c`) that works around it; `DC_WSLG_CURSOR_SHIM=0` turns it off.
+- WSLg has no pointer lock: the camera stops turning once the (hidden) pointer leaves the window.
+
 ## Releases
 
 Releases are driven by [cpdevtools/git-flow](https://github.com/cpdevtools/git-flow):
