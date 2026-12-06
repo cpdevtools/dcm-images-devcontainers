@@ -1,0 +1,38 @@
+ARG VERSION=latest
+
+# Local tag produced by the parent project's build in the same run. git-flow
+# builds workspace dependencies first, so every image in a release is layered
+# on that release's own parent, not whatever `latest` is on the registry.
+FROM java-dc-image:latest
+# ARG declared before FROM is out of scope after it; re-declare to stamp the release
+# version. Not `ENV VERSION`: MSBuild imports environment variables as properties, so
+# a VERSION env var would silently become $(Version) for every .NET build in the container.
+ARG VERSION
+ENV DC_IMAGE_VERSION=${VERSION}
+LABEL org.opencontainers.image.version=${VERSION}
+
+# Current Minecraft toolchains (Loom 1.19+) need Gradle itself to run on Java 25,
+# so make it the default here; java-dc-image keeps 21. The JDK is already in
+# the parent image -- this only repoints SDKMAN's `current`, which JAVA_HOME
+# and PATH follow. Older game versions still build through Gradle toolchains.
+RUN cd /usr/local/sdkman/candidates/java \
+    && sudo ln -sfn "$(ls -d 25.* | sort -V | tail -n 1)" current
+
+# What the LWJGL client needs to open a window and play sound: Mesa (software
+# GL, plus the d3d12 driver WSLg uses for the GPU), GLFW's X11 dependencies,
+# and PulseAudio/ALSA client libraries. The game itself is never baked in --
+# the mod loader's Gradle plugin downloads it into GRADLE_USER_HOME.
+RUN sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+    libgl1 libgl1-mesa-dri libglx-mesa0 libegl1 mesa-utils \
+    libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 libxcursor1 libxinerama1 libxxf86vm1 \
+    libpulse0 libasound2t64 libasound2-plugins pulseaudio-utils \
+    && sudo rm -rf /var/lib/apt/lists/*
+
+# ALSA clients go to PulseAudio, so both of OpenAL's backends reach the host.
+COPY asound.conf /etc/asound.conf
+
+# Display/audio selection, sourced by every shell flavour so terminals, tasks
+# and VS Code's environment probe (and with it the Java debugger) all agree.
+COPY dc-display-env.sh /usr/local/share/dc-display-env.sh
+RUN echo '. /usr/local/share/dc-display-env.sh' | sudo tee /etc/profile.d/dc-display-env.sh >/dev/null \
+    && echo '. /usr/local/share/dc-display-env.sh' | sudo tee -a /etc/bash.bashrc /etc/zsh/zshenv >/dev/null
