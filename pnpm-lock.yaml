@@ -71,6 +71,18 @@ importers:
         specifier: workspace:*
         version: link:../base-dc-image
 
+  projects/java-dc-image:
+    dependencies:
+      base-dc-image:
+        specifier: workspace:*
+        version: link:../base-dc-image
+
+  projects/minecraft-dc-image:
+    dependencies:
+      java-dc-image:
+        specifier: workspace:*
+        version: link:../java-dc-image
+
   projects/typescript-dc-image:
     dependencies:
       base-dc-image:

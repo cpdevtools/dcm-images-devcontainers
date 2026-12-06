@@ -15,7 +15,7 @@ RUN sudo apt-get update && sudo apt-get install -y \
     xdg-utils \
     && sudo rm -rf /var/lib/apt/lists/*
 
-# Persistent state (claude config, nuget, pnpm) lives under the /devcontainer
+# Persistent state (claude config, nuget, gradle, maven, pnpm) lives under the /devcontainer
 # bind mount so it survives rebuilds. dc-init-data.sh creates the tree at
 # container start, because build-time dirs are masked once the mount lands.
 ENV PATH="/devcontainer/.devcontainer/.data/pnpm/bin:${PATH}"

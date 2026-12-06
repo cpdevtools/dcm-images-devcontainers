@@ -47,6 +47,30 @@ if [ -n "${NUGET_PACKAGES:-}" ]; then
     fi
 fi
 
+# Gradle and Maven, only on images that declare them -- the Java-bearing ones
+# set GRADLE_USER_HOME / MAVEN_USER_HOME in their own containerEnv.
+if [ -n "${GRADLE_USER_HOME:-}" ]; then
+    mkdir -p "$DATA/gradle"
+fi
+
+if [ -n "${MAVEN_USER_HOME:-}" ]; then
+    mkdir -p "$DATA/m2"
+
+    # MAVEN_USER_HOME only moves the wrapper's downloads. The local repository
+    # and settings.xml are found through ~/.m2 by mvn and by the IDE's own
+    # Maven, so link the whole directory. Best effort, like ~/.nuget above.
+    if [ ! -L "$HOME/.m2" ]; then
+        if [ -d "$HOME/.m2" ]; then
+            cp -an "$HOME/.m2/." "$DATA/m2/" 2>/dev/null || true
+            rm -rf "$HOME/.m2" 2>/dev/null || true
+        fi
+        if [ ! -e "$HOME/.m2" ]; then
+            ln -s "$DATA/m2" "$HOME/.m2" 2>/dev/null \
+                || echo "dc-init-data: could not link ~/.m2, leaving as-is" >&2
+        fi
+    fi
+fi
+
 # Nothing else to do for pnpm: PNPM_HOME and PATH come from the image env, and
 # the bin dir is created above. Do NOT call `pnpm setup` here -- it kills its
 # own parent shell, which aborts the lifecycle hook that invoked this script.

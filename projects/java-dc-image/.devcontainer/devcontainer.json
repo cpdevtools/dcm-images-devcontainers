@@ -1,0 +1,33 @@
+{
+  "name": "Dev Container",
+  "remoteUser": "node",
+  "workspaceFolder": "/devcontainer/workspaces",
+  "build": {
+    "dockerfile": "dockerfile",
+    "context": ".",
+    "args": {
+      "VERSION": "${localEnv:PROJECT_VERSION:latest}"
+    }
+  },
+  "containerEnv": {
+    "GRADLE_USER_HOME": "/devcontainer/.devcontainer/.data/gradle",
+    "MAVEN_USER_HOME": "/devcontainer/.devcontainer/.data/m2"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "21",
+      "additionalVersions": "25,17",
+      "installGradle": true,
+      "installMaven": true
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "java.import.gradle.user.home": "/devcontainer/.devcontainer/.data/gradle",
+        "cSpell.words": ["gradle", "gradlew", "javac", "maven"]
+      },
+      "extensions": ["vscjava.vscode-java-pack", "vscjava.vscode-gradle"]
+    }
+  }
+}
