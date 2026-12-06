@@ -1,0 +1,34 @@
+{
+  "name": "Dev Container",
+  "remoteUser": "node",
+  "workspaceFolder": "/devcontainer/workspaces",
+  "build": {
+    "dockerfile": "dockerfile",
+    "context": ".",
+    "args": {
+      "VERSION": "${localEnv:PROJECT_VERSION:latest}"
+    }
+  },
+  "postStartCommand": "dc-desktop start",
+  "forwardPorts": [6080, 25565],
+  "portsAttributes": {
+    "6080": {
+      "label": "Desktop (KasmVNC)",
+      "onAutoForward": "silent"
+    },
+    "25565": {
+      "label": "Minecraft dev server",
+      "onAutoForward": "silent"
+    }
+  },
+  "features": {},
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "java.debug.settings.hotCodeReplace": "auto",
+        "cSpell.words": ["fabricmc", "forge", "mixin", "mixins", "modid", "neoforge", "yarn"]
+      },
+      "extensions": []
+    }
+  }
+}
