@@ -58,9 +58,10 @@ start() {
     rm -f "$SOCKET" "/tmp/.X$DISPLAY_NUM-lock"
 
     # setsid + nohup: this is started from a lifecycle hook whose shell exits.
-    # Stream settings favour quality over bandwidth -- the browser is on the
-    # same machine. MaxVideoResolution keeps "video mode" from downscaling a
-    # large desktop to 1080p and back, which shimmers.
+    # Stream settings are moderate: at 60 fps, quality 8-9 and 5K video the
+    # server ballooned in memory during games. MaxVideoResolution still covers
+    # a 1440p page, so "video mode" does not downscale it to 1080p and back,
+    # which shimmers.
     # The memory cap: KasmVNC has been seen growing from ~100 MB to 15 GB in
     # seconds, filling the container until the OOM killer stalls everything.
     # Capped, only the X server fails; `dc-desktop start` brings it back.
@@ -71,7 +72,7 @@ start() {
         -httpd /usr/share/kasmvnc/www -sslOnly 0 \
         -SecurityTypes None -DisableBasicAuth 1 -AlwaysShared \
         -ForceGameMode "${DC_DESKTOP_GAME_MODE:-1}" \
-        -FrameRate 60 -MaxVideoResolution 5120x2880 -DynamicQualityMin 8 -DynamicQualityMax 9 \
+        -FrameRate 30 -MaxVideoResolution 2560x1440 -DynamicQualityMin 6 -DynamicQualityMax 8 \
         >"$LOG" 2>&1 </dev/null &
 
     for _ in $(seq 1 50); do [ -S "$SOCKET" ] && break; sleep 0.1; done
