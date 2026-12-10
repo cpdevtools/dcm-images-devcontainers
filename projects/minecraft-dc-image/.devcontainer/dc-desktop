@@ -8,6 +8,7 @@
 #   DC_DESKTOP_PORT       web port                                 (6080)
 #   DC_DESKTOP_INTERFACE  listen address                           (127.0.0.1)
 #   DC_DESKTOP_GAME_MODE  1 = pointer lock + relative mouse on click (1)
+#   DC_DESKTOP_MEMORY     X server address-space cap, MiB          (3072)
 #
 # There is no password: the server listens on the container's loopback only,
 # which VS Code port forwarding reaches and nothing else does. Publishing the
@@ -60,7 +61,11 @@ start() {
     # Stream settings favour quality over bandwidth -- the browser is on the
     # same machine. MaxVideoResolution keeps "video mode" from downscaling a
     # large desktop to 1080p and back, which shimmers.
-    setsid nohup Xkasmvnc ":$DISPLAY_NUM" \
+    # The memory cap: KasmVNC has been seen growing from ~100 MB to 15 GB in
+    # seconds, filling the container until the OOM killer stalls everything.
+    # Capped, only the X server fails; `dc-desktop start` brings it back.
+    setsid nohup prlimit --as=$(( ${DC_DESKTOP_MEMORY:-3072} * 1048576 )) \
+        Xkasmvnc ":$DISPLAY_NUM" \
         -geometry "${DC_DESKTOP_SIZE:-1920x1080}" -depth 24 \
         -websocketPort "${DC_DESKTOP_PORT:-6080}" -interface "${DC_DESKTOP_INTERFACE:-127.0.0.1}" \
         -httpd /usr/share/kasmvnc/www -sslOnly 0 \
