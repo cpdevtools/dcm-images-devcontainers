@@ -54,7 +54,7 @@ camera turns freely. `Esc` releases it.
 - No password: the desktop listens on the container's loopback only, which VS Code port forwarding
   reaches. `DC_DESKTOP_INTERFACE=0.0.0.0` is needed to publish the port from docker instead — bind
   it to the host's loopback (`"127.0.0.1:6080:6080"`).
-- `DC_DESKTOP_SIZE`, `DC_DESKTOP_PORT` and `DC_DESKTOP_GAME_MODE` are described in `dc-desktop`.
+- `DC_DESKTOP_SIZE`, `DC_DESKTOP_PORT`, `DC_DESKTOP_GAME_MODE` and `DC_DESKTOP_MEMORY` (the X server's memory cap) are described in `dc-desktop`.
 
 ### Sound and GPU (WSL2)
 
