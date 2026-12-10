@@ -65,6 +65,48 @@ sudo sed -i -E 's/([a-z])\[0\]==="en"&&\([a-z]\[1\]===void 0\|\|[a-z]\[1\]==="us
 grep -qE '[a-z]\[0\]==="en"\)return' $file
 EOF
 
+# Game mode's pointer lock: request it with unadjustedMovement (raw input).
+# Without it Chromium on Windows now and then reports one huge movementX/Y,
+# which flings the remote pointer to the edge of the screen; also drop any
+# single move over 200px, which no real mouse produces. Patterns are from
+# minified code, so fail the build if a new version no longer matches.
+RUN <<'EOF'
+set -e
+cd /usr/share/kasmvnc/www/assets
+sudo python3 - <<'PY'
+import glob, re
+lock = re.compile(r'this\._canvas\.requestPointerLock\?\(this\._canvas\.requestPointerLock\(\),')
+move = re.compile(r'(case"mousemove":if\(([a-z])\.preventDefault\(\),this\._isPrimaryDisplay&&this\._pointerLock&&this\._directMouseEnabled\)\{)')
+done = 0
+for path in glob.glob('*.js'):
+    src = open(path).read()
+    if not (lock.search(src) and move.search(src)):
+        continue
+    src, n1 = lock.subn('this._canvas.requestPointerLock?((r=>r&&r.catch&&r.catch(()=>this._canvas.requestPointerLock()))'
+                        '(this._canvas.requestPointerLock({unadjustedMovement:!0})),', src)
+    src, n2 = move.subn(lambda m: m.group(1) + f'if(Math.abs({m.group(2)}.movementX)>200||Math.abs({m.group(2)}.movementY)>200)break;', src)
+    if (n1, n2) != (1, 1):
+        raise SystemExit(f'{path}: expected one match of each pointer patch, got {n1}, {n2}')
+    open(path, 'w').write(src)
+    done += 1
+if done != 1:
+    raise SystemExit(f'KasmVNC pointer-lock patch applied to {done} files, expected 1; update or drop this patch')
+PY
+EOF
+
+# Fluxbox defaults (copied into ~/.fluxbox on first start). No wallpaper: the
+# styles call fbsetbg, which has no setter installed and pops an error each
+# time fluxbox loads. No Alt+mouse window bindings: Alt-Tab out of the browser
+# leaves Alt held on the X server (the release never arrives), and Alt+click
+# would then move the game window instead of clicking in it.
+RUN <<'EOF'
+set -e
+sudo sed -i 's/^! background: none$/background: none/' /etc/X11/fluxbox/overlay
+grep -qx 'background: none' /etc/X11/fluxbox/overlay
+sudo sed -i -E 's/^(OnWindow Mod1 Mouse[123] .*)$/# \1/' /etc/X11/fluxbox/keys
+! grep -qE '^OnWindow Mod1 Mouse' /etc/X11/fluxbox/keys
+EOF
+
 COPY dc-desktop /usr/local/bin/dc-desktop
 RUN sudo chmod +x /usr/local/bin/dc-desktop
 
